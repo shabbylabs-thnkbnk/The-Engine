@@ -1,0 +1,15 @@
+{
+  "name": "The Engine",
+  "short_name": "Engine",
+  "description": "The one thing that doesn't change — the Fed's dial, the money door, price vs quantity, and who it lands on.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#042e28",
+  "theme_color": "#042e28",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

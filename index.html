@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Engine</title>
+<meta name="theme-color" content="#042e28">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="The Engine">
+<style>
+  :root{
+    --bg:#042e28; --panel:#083a32; --panel2:#0c473d;
+    --line:#13594c; --lime:#d9f2a6; --lime-dim:#a9c97f;
+    --coral:#ff9a88; --coral-dim:#c9705f;
+    --text:#eaf5ec; --muted:#8fb8a9; --ink:#042e28;
+    --cheap:#d9f2a6; --dear:#ff9a88;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:860px;margin:0 auto;padding:22px 16px 60px}
+  h1{font-size:30px;line-height:1.05;margin:0 0 4px;letter-spacing:-.5px}
+  h1 .accent{color:var(--lime)}
+  .sub{color:var(--muted);font-size:15px;margin:0 0 18px;max-width:640px;line-height:1.45}
+  .land{display:inline-block;margin:0 0 20px;padding:10px 14px;border:1px solid var(--line);
+    border-left:3px solid var(--lime);border-radius:8px;background:rgba(217,242,166,.05);
+    font-size:13.5px;color:var(--lime-dim);line-height:1.5;max-width:640px}
+  .land b{color:var(--lime)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:18px 18px;margin:0 0 16px}
+  .card h2{font-size:12px;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);
+    margin:0 0 4px;font-weight:700}
+  .card .note{font-size:13px;color:var(--muted);line-height:1.5;margin:0 0 14px}
+  .card .note b{color:var(--text)}
+
+  /* sliders */
+  .slider-row{margin:14px 0}
+  .slabel{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;margin-bottom:6px}
+  .slabel .name{font-weight:700;color:var(--text);font-size:14px}
+  .slabel .val{color:var(--muted);font-variant-numeric:tabular-nums}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:6px;
+    background:linear-gradient(90deg,var(--panel2),var(--line));outline:none;margin:0}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;
+    border-radius:50%;background:var(--lime);border:3px solid var(--ink);cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+  input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--lime);
+    border:3px solid var(--ink);cursor:pointer}
+  .ends{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
+  .target-tick{font-size:11px;color:var(--lime-dim);text-align:center;margin-top:3px}
+
+  /* verdict */
+  .verdict{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:4px}
+  .chip{font-size:20px;font-weight:800;letter-spacing:.5px;padding:8px 16px;border-radius:10px;
+    border:2px solid;min-width:120px;text-align:center}
+  .chip.ease{color:var(--ink);background:var(--cheap);border-color:var(--cheap)}
+  .chip.tighten{color:var(--ink);background:var(--dear);border-color:var(--dear)}
+  .chip.hold{color:var(--text);background:transparent;border-color:var(--line)}
+  .chip.trap{color:var(--ink);background:#ffd27a;border-color:#ffd27a}
+  .verdict .why{font-size:13.5px;color:var(--muted);line-height:1.45;flex:1;min-width:220px}
+  .verdict .why b{color:var(--text)}
+
+  /* door canvas */
+  canvas{width:100%;height:150px;display:block;border-radius:10px;background:var(--panel2);border:1px solid var(--line)}
+  .door-cap{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:8px}
+  .door-cap .st{font-weight:700}
+
+  /* gauges */
+  .gauges{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .gauge{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px;position:relative}
+  .gauge .gname{font-size:12.5px;color:var(--muted);font-weight:700;margin-bottom:2px}
+  .gauge .gsub{font-size:11px;color:var(--muted);margin-bottom:10px;min-height:14px}
+  .bar-track{height:120px;width:34px;background:var(--panel);border-radius:8px;position:relative;
+    overflow:hidden;margin:0 auto;border:1px solid var(--line)}
+  .bar-fill{position:absolute;bottom:0;left:0;right:0;transition:height .5s cubic-bezier(.4,0,.2,1),background .4s}
+  .gauge .gstate{text-align:center;margin-top:10px;font-size:15px;font-weight:800}
+  .dear-def{margin-top:12px;font-size:12px;color:var(--muted);line-height:1.5;
+    border-top:1px dashed var(--line);padding-top:10px}
+  .dear-def b{color:var(--dear)} .dear-def .c{color:var(--cheap)}
+
+  /* camps */
+  .camps{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .camp{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px;
+    transition:border-color .4s,background .4s}
+  .camp .ctitle{font-size:15px;font-weight:800;margin-bottom:2px}
+  .camp .cstate{font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;margin-bottom:10px}
+  .camp ul{margin:0;padding-left:16px}
+  .camp li{font-size:12.5px;color:var(--muted);line-height:1.6}
+  .camp.good{border-color:var(--lime);background:rgba(217,242,166,.06)}
+  .camp.bad{border-color:var(--coral);background:rgba(255,154,136,.06)}
+  .camp.good .cstate{color:var(--lime)} .camp.bad .cstate{color:var(--coral)}
+  .camp.flat .cstate{color:var(--muted)}
+  .cwhat{margin-top:10px;font-size:12.5px;line-height:1.5;color:#cfe6d8}
+  .cflow{margin-top:14px;font-size:13px;line-height:1.55;color:var(--muted);text-align:center;
+    border-top:1px dashed var(--line);padding-top:12px}
+  .cflow b{color:var(--lime)} .cflow b.c{color:var(--cheap)} .cflow b.d{color:var(--dear)}
+
+  /* readout */
+  .readout{font-size:15px;line-height:1.6;color:var(--text)}
+  .readout b.c{color:var(--cheap)} .readout b.d{color:var(--dear)}
+  .readout b{color:var(--lime)}
+
+  @media(max-width:560px){
+    .gauges,.camps{grid-template-columns:1fr}
+    h1{font-size:25px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>The&nbsp;<span class="accent">Engine</span></h1>
+  <p class="sub">The one thing that doesn't change. Grab the mandate, and watch the whole machine move.</p>
+
+  <div class="land">
+    Everything else — your zones, your setups, the regime — moves under your feet. <b>This doesn't.</b>
+    The economy runs on credit. Money is created and destroyed in one place. That place keeps one hand on the price of it.
+    Land in the middle of the ocean. Stand here.
+  </div>
+
+  <!-- MANDATE -->
+  <div class="card">
+    <h2>The two forces — the mandate</h2>
+    <p class="note">The hand never moves on a whim. Two readings <b>force</b> it: <b>price stability</b> (inflation near ~2%)
+    and <b>maximum employment</b>. Slide them and the engine shows which half is binding — and which way it drags the hand.</p>
+
+    <div class="slider-row">
+      <div class="slabel"><span class="name">Inflation</span><span class="val" id="infVal">at target</span></div>
+      <input type="range" id="inf" min="0" max="100" value="40">
+      <div class="target-tick">▲ ~2% target</div>
+      <div class="ends"><span>cold / below target</span><span>running hot</span></div>
+    </div>
+
+    <div class="slider-row">
+      <div class="slabel"><span class="name">Labor market</span><span class="val" id="labVal">full &amp; strong</span></div>
+      <input type="range" id="lab" min="0" max="100" value="68">
+      <div class="ends"><span>full employment</span><span>jobs weakening</span></div>
+    </div>
+
+    <div class="verdict" style="margin-top:18px">
+      <div class="chip" id="chip">HOLD</div>
+      <div class="why" id="why"></div>
+    </div>
+  </div>
+
+  <!-- DOOR -->
+  <div class="card">
+    <h2>The money door</h2>
+    <p class="note">Not a faucet — a <b>door</b>, swinging both ways. Money goes <b>out</b> when it's created, and comes back <b>in</b> to be destroyed.
+    The Fed sets the <b>price</b>; the banking system does the making — money is born when banks lend, and dies when loans are repaid and credit shrinks.
+    Cheap price swings the door open. Dear price swings it shut.</p>
+    <canvas id="door" width="820" height="150"></canvas>
+    <div class="door-cap">
+      <span>← <span class="st" id="econLbl">the economy</span></span>
+      <span class="st" id="doorState">at rest</span>
+      <span>the Fed's door</span>
+    </div>
+  </div>
+
+  <!-- PRICE vs QUANTITY -->
+  <div class="card">
+    <h2>Price vs quantity of money</h2>
+    <p class="note">They move <b>opposite</b>. Flood the system with money and each dollar of it rents <b>cheap</b>. Starve it and money gets <b>dear</b>.
+    Quantity is how much is out there; price is the rent you pay to borrow it — the rate.</p>
+    <div class="gauges">
+      <div class="gauge">
+        <div class="gname">Quantity of money</div>
+        <div class="gsub">how much is out there</div>
+        <div class="bar-track"><div class="bar-fill" id="qtyFill" style="height:50%"></div></div>
+        <div class="gstate" id="qtyState">steady</div>
+      </div>
+      <div class="gauge">
+        <div class="gname">Price of money</div>
+        <div class="gsub">the rent — the rate</div>
+        <div class="bar-track"><div class="bar-fill" id="priceFill" style="height:50%"></div></div>
+        <div class="gstate" id="priceState">level</div>
+        <div class="dear-def"><b>Dear</b> is the old word for expensive. <b>Dear money</b> = high price of money = high rates.
+        <span class="c">Cheap money</span> = low rates. That's all "dear" ever means here.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CAMPS -->
+  <div class="card">
+    <h2>Who it lands on</h2>
+    <p class="note">The whole economy runs on credit, so nearly everyone sits in one of two camps. The hand decides which one gets squeezed.</p>
+    <div class="camps">
+      <div class="camp flat" id="owers">
+        <div class="ctitle">The owers</div>
+        <div class="cstate" id="owersState">neutral</div>
+        <ul>
+          <li>Households — mortgages, cards, auto, student loans</li>
+          <li>Businesses that borrowed to operate &amp; grow</li>
+          <li>The US government — the biggest debtor of all</li>
+        </ul>
+        <div class="cwhat" id="owersWhat"></div>
+      </div>
+      <div class="camp flat" id="owners">
+        <div class="ctitle">The owners</div>
+        <div class="cstate" id="ownersState">neutral</div>
+        <ul>
+          <li>Banks &amp; lenders holding the loans</li>
+          <li>Bondholders — they're owed the money</li>
+          <li>Savers &amp; cash — claims waiting to be paid</li>
+        </ul>
+        <div class="cwhat" id="ownersWhat"></div>
+      </div>
+    </div>
+    <div class="cflow" id="cflow"></div>
+  </div>
+
+  <!-- READOUT -->
+  <div class="card">
+    <h2>Say it out loud</h2>
+    <p class="readout" id="readout"></p>
+  </div>
+</div>
+
+<script>
+(function(){
+  const inf=document.getElementById('inf'), lab=document.getElementById('lab');
+  const infVal=document.getElementById('infVal'), labVal=document.getElementById('labVal');
+  const chip=document.getElementById('chip'), why=document.getElementById('why');
+  const qtyFill=document.getElementById('qtyFill'), priceFill=document.getElementById('priceFill');
+  const qtyState=document.getElementById('qtyState'), priceState=document.getElementById('priceState');
+  const owers=document.getElementById('owers'), owners=document.getElementById('owners');
+  const owersState=document.getElementById('owersState'), ownersState=document.getElementById('ownersState');
+  const owersWhat=document.getElementById('owersWhat'), ownersWhat=document.getElementById('ownersWhat'), cflow=document.getElementById('cflow');
+  const doorState=document.getElementById('doorState'), readout=document.getElementById('readout');
+  const cv=document.getElementById('door'), ctx=cv.getContext('2d');
+
+  let stance=0;            // -1 ease/cheap/create ... +1 tighten/dear/destroy
+  let mode='hold';
+  let CW=820, CH=150;      // logical (CSS) canvas size used for all drawing
+
+  function infWord(v){ if(v<28)return'cold / below target'; if(v<44)return'soft'; if(v<=56)return'at target';
+    if(v<72)return'firm, above target'; if(v<86)return'hot'; return'running very hot'; }
+  function labWord(v){ if(v<22)return'full & strong'; if(v<40)return'healthy'; if(v<=58)return'cooling';
+    if(v<76)return'softening'; return'weakening fast'; }
+
+  function compute(){
+    const i=+inf.value, l=+lab.value;
+    const hotI = i>60, coolI = i<40;
+    const weakL = l>60, strongL = l<40;
+    // continuous stance
+    const tighten = Math.max(0,(i-50))/50;   // inflation above target pushes tighten/dear
+    const ease    = Math.max(0,(l-50))/50;   // weak labor pushes ease/cheap
+    stance = Math.max(-1,Math.min(1, tighten - ease));
+
+    if(hotI && weakL){ mode='trap'; }
+    else if(stance>0.12){ mode='tighten'; }
+    else if(stance<-0.12){ mode='ease'; }
+    else { mode='hold'; }
+
+    infVal.textContent=infWord(i); labVal.textContent=labWord(l);
+    render(i,l);
+  }
+
+  function render(i,l){
+    // chip
+    chip.className='chip '+mode;
+    chip.textContent = mode==='ease'?'EASE':mode==='tighten'?'TIGHTEN':mode==='trap'?'TRAPPED':'HOLD';
+
+    // why
+    let w='';
+    if(mode==='tighten') w='<b>Inflation</b> is the binding half. Price stability forces the hand to <b>tighten</b> — make money dear until prices cool.';
+    else if(mode==='ease') w='<b>Jobs</b> are the binding half. Maximum employment forces the hand to <b>ease</b> — make money cheap until hiring picks up.';
+    else if(mode==='trap') w='Inflation is hot <b>and</b> jobs are weak. The two halves point opposite ways — fight one, feed the other. The hand is <b>boxed in</b>. This is the trap.';
+    else w='Both halves sit near target. Nothing is forcing the hand. It <b>holds</b>.';
+    why.innerHTML=w;
+
+    // gauges: quantity opposite to stance, price with stance
+    const qty = 50 - stance*44;     // high stance(dear/tight) -> quantity shrinks
+    const price = 50 + stance*44;   // high stance -> price dear
+    qtyFill.style.height=qty+'%';
+    priceFill.style.height=price+'%';
+    qtyFill.style.background = stance<-0.12?'var(--cheap)':stance>0.12?'var(--coral-dim)':'var(--line)';
+    priceFill.style.background = stance>0.12?'var(--dear)':stance<-0.12?'var(--lime-dim)':'var(--line)';
+
+    qtyState.textContent = stance<-0.12?'expanding':stance>0.12?'shrinking':'steady';
+    qtyState.style.color = stance<-0.12?'var(--lime)':stance>0.12?'var(--coral)':'var(--muted)';
+    priceState.textContent = stance>0.12?'dear':stance<-0.12?'cheap':'level';
+    priceState.style.color = stance>0.12?'var(--coral)':stance<-0.12?'var(--lime)':'var(--muted)';
+
+    // camps — owers relieved by cheap(-stance), owners rewarded by dear(+stance)
+    setCamp(owers,owersState, -stance, {good:'relieved',bad:'squeezed'});
+    setCamp(owners,ownersState, stance, {good:'rewarded',bad:'eroding'});
+
+    const pick=(v,g,b,f)=>v>0.12?g:v<-0.12?b:f;
+    owersWhat.textContent=pick(-stance,
+      'Debt gets cheaper to carry and easy to roll, and inflation shrinks the real weight of what they owe \u2014 they repay in lighter dollars.',
+      'More of their income flows out as interest and new credit dries up. The burden grows, and the weakest start to break.',
+      'Debt sits at a steady cost \u2014 no extra pressure either way.');
+    ownersWhat.textContent=pick(stance,
+      'Their cash and bonds finally pay real yield, and cooler inflation protects the value of what they\u2019re owed.',
+      'Yields on cash fall and inflation eats the real value of their claims \u2014 they\u2019re repaid in cheaper dollars.',
+      'Claims earn a steady return \u2014 value holds where it is.');
+    if(stance>0.12) cflow.innerHTML='<b class="d">Dear money</b> moves cash <b>owers \u2192 owners</b> \u2014 more interest paid across the line \u2014 while the total pool shrinks.';
+    else if(stance<-0.12) cflow.innerHTML='<b class="c">Cheap money</b> grows the pool, and inflation quietly transfers value <b>owners \u2192 owers</b> \u2014 debts repaid in lighter dollars.';
+    else cflow.textContent='At rest \u2014 no pressure crosses the line.';
+
+    // door state label
+    doorState.textContent = stance>0.12?'swinging shut — destroying':stance<-0.12?'swinging open — creating':'at rest';
+    doorState.style.color = stance>0.12?'var(--coral)':stance<-0.12?'var(--lime)':'var(--muted)';
+
+    // readout
+    readout.innerHTML = buildReadout(i,l);
+  }
+
+  function setCamp(el,lbl,signed,words){
+    el.classList.remove('good','bad','flat');
+    if(signed>0.12){ el.classList.add('good'); lbl.textContent=words.good; }
+    else if(signed<-0.12){ el.classList.add('bad'); lbl.textContent=words.bad; }
+    else { el.classList.add('flat'); lbl.textContent='neutral'; }
+  }
+
+  function buildReadout(i,l){
+    if(mode==='trap')
+      return 'Inflation is hot <b class="d">and</b> jobs are weak. The mandate\u2019s two halves pull against each other — '+
+             'cool prices and you deepen the job losses; save jobs and you feed the fire. The hand is boxed in, and every choice costs something. '+
+             '<b>This is the trap</b> — the regime where the Fed\u2019s decisions turn ugly and the market stops trusting either rail.';
+    if(mode==='tighten')
+      return 'Inflation is the binding half, so price stability forces the hand to <b class="d">tighten</b>. '+
+             'Money goes <b class="d">dear</b>. The door swings shut — lending contracts, loans get repaid, money dies faster than it\u2019s born, so the <b>quantity shrinks</b>. '+
+             'The <b class="d">owers</b> get squeezed; the <b>owners</b> get rewarded — their claims and cash finally pay.';
+    if(mode==='ease')
+      return 'Jobs are the binding half, so maximum employment forces the hand to <b class="c">ease</b>. '+
+             'Money goes <b class="c">cheap</b>. The door swings open — banks lend, new money is born, the <b>quantity swells</b>. '+
+             'The <b class="c">owers</b> get relief; the <b>owners</b> quietly erode as their cash and claims lose ground.';
+    return 'Both halves sit near target, so nothing forces the hand — it <b>holds</b>. '+
+           'The door is at rest, the quantity sits still, and money rents at a steady price. '+
+           'Neither camp is squeezed. This is the calm the other three states disturb.';
+  }
+
+  // ---- door animation ----
+  let dots=[], last=0, spawnAcc=0;
+  function loop(t){
+    const dt=Math.min(40,t-last); last=t;
+    const W=CW,H=CH, mid=W*0.80, floor=H;
+    ctx.clearRect(0,0,W,H);
+    // zone shading
+    ctx.fillStyle='rgba(217,242,166,0.03)'; ctx.fillRect(0,0,mid,H);
+    // door post
+    ctx.strokeStyle='#13594c'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(mid,14); ctx.lineTo(mid,H-14); ctx.stroke();
+    // door leaf (angle by stance)
+    const open = -stance; // open>0 => creating (swing left/open), <0 => shut
+    ctx.save(); ctx.translate(mid,H/2);
+    const ang = open*0.5; // radians
+    ctx.rotate(ang);
+    ctx.fillStyle = stance>0.12?'rgba(255,154,136,.22)':stance<-0.12?'rgba(217,242,166,.22)':'rgba(255,255,255,.06)';
+    ctx.strokeStyle = stance>0.12?'#ff9a88':stance<-0.12?'#d9f2a6':'#13594c';
+    ctx.lineWidth=3;
+    ctx.beginPath(); ctx.rect(-4,-46,-64,92); ctx.fill(); ctx.stroke();
+    ctx.restore();
+
+    // spawn dots by |stance|
+    const rate = Math.abs(stance);
+    spawnAcc += dt*rate*0.06;
+    while(spawnAcc>1){
+      spawnAcc-=1;
+      if(stance<-0.08){ // creating: born at door, travel left into economy
+        dots.push({x:mid,y:H/2+(Math.random()*60-30),v:-(0.6+Math.random()*0.8)*(0.4+rate),born:true});
+      } else if(stance>0.08){ // destroying: appear in economy, travel right into door
+        dots.push({x:Math.random()*mid*0.9,y:H/2+(Math.random()*60-30),v:(0.6+Math.random()*0.8)*(0.4+rate),born:false});
+      }
+    }
+    // draw+move
+    for(let k=dots.length-1;k>=0;k--){
+      const d=dots[k]; d.x += d.v*dt*0.1*6;
+      let alpha=1;
+      if(d.v<0){ // created, fading in then steady, remove off-left
+        if(d.x<10){dots.splice(k,1);continue;}
+        alpha=Math.min(1,(mid-d.x)/40);
+        ctx.fillStyle='rgba(217,242,166,'+(0.9*alpha)+')';
+      } else { // being destroyed, shrink into door
+        if(d.x>=mid-2){dots.splice(k,1);continue;}
+        alpha=Math.min(1,(mid-d.x)/40);
+        ctx.fillStyle='rgba(255,154,136,'+(0.9*alpha)+')';
+      }
+      ctx.beginPath(); ctx.arc(d.x,d.y,3.4,0,6.283); ctx.fill();
+    }
+    if(dots.length>220) dots.splice(0,dots.length-220);
+    requestAnimationFrame(loop);
+  }
+
+  // hi-dpi: back the canvas with device pixels, but draw in logical (CSS) units
+  function resize(){
+    const r=cv.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+    CW = r.width || 820; CH = 150;
+    cv.width = Math.round(CW*dpr);
+    cv.height = Math.round(CH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);  // 1 unit = 1 CSS px
+  }
+
+  inf.addEventListener('input',compute);
+  lab.addEventListener('input',compute);
+  window.addEventListener('resize',resize);
+
+  // claude.ai state snapshot support (safe if absent)
+  try{
+    if(window.claude && typeof window.claude.ready==='function'){ window.claude.ready(); }
+  }catch(e){}
+
+  resize(); compute(); requestAnimationFrame(loop);
+})();
+</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}</script>
+</body>
+</html>
