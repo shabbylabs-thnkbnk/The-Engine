@@ -51,6 +51,8 @@
     border:3px solid var(--ink);cursor:pointer}
   .ends{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
   .target-tick{font-size:11px;color:var(--lime-dim);text-align:center;margin-top:3px}
+  .hint{font-size:11.5px;color:var(--muted);line-height:1.45;margin-top:9px;border-top:1px dashed var(--line);padding-top:8px}
+  .hint b{color:var(--coral)}
 
   /* verdict */
   .verdict{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:4px}
@@ -124,7 +126,7 @@
   <div class="card">
     <h2>The two forces — the mandate</h2>
     <p class="note">The hand never moves on a whim. Two readings <b>force</b> it: <b>price stability</b> (inflation near ~2%)
-    and <b>maximum employment</b>. Slide them and the engine shows which half is binding — and which way it drags the hand.</p>
+    and <b>maximum employment</b>. Slide them and the engine shows which half is binding — and which way it drags the hand. <b>Each force works both ways</b> — too hot leans toward tightening, too cold toward easing.</p>
 
     <div class="slider-row">
       <div class="slabel"><span class="name">Inflation</span><span class="val" id="infVal">at target</span></div>
@@ -136,7 +138,9 @@
     <div class="slider-row">
       <div class="slabel"><span class="name">Labor market</span><span class="val" id="labVal">full &amp; strong</span></div>
       <input type="range" id="lab" min="0" max="100" value="68">
-      <div class="ends"><span>full employment</span><span>jobs weakening</span></div>
+      <div class="target-tick">▲ healthy max employment</div>
+      <div class="ends"><span>red-hot / too tight</span><span>weakening</span></div>
+      <div class="hint"><b>"Tight"</b> = workers scarce → wages rise → inflation pressure. The Fed cools a tight market with <b>dear</b> money, not cheap — easing it would only add heat.</div>
     </div>
 
     <div class="verdict" style="margin-top:18px">
@@ -233,26 +237,30 @@
 
   let stance=0;            // -1 ease/cheap/create ... +1 tighten/dear/destroy
   let mode='hold';
+  let driver='', cross=false;
   let CW=820, CH=150;      // logical (CSS) canvas size used for all drawing
 
-  function infWord(v){ if(v<28)return'cold / below target'; if(v<44)return'soft'; if(v<=56)return'at target';
+  function infWord(v){ if(v<28)return'cold / below target'; if(v<44)return'soft, below target'; if(v<=56)return'at target';
     if(v<72)return'firm, above target'; if(v<86)return'hot'; return'running very hot'; }
-  function labWord(v){ if(v<22)return'full & strong'; if(v<40)return'healthy'; if(v<=58)return'cooling';
-    if(v<76)return'softening'; return'weakening fast'; }
+  function labWord(v){ if(v<22)return'red-hot / overheating'; if(v<42)return'strong, tight'; if(v<=58)return'healthy, full';
+    if(v<78)return'softening'; return'weakening fast'; }
 
   function compute(){
     const i=+inf.value, l=+lab.value;
-    const hotI = i>60, coolI = i<40;
-    const weakL = l>60, strongL = l<40;
-    // continuous stance
-    const tighten = Math.max(0,(i-50))/50;   // inflation above target pushes tighten/dear
-    const ease    = Math.max(0,(l-50))/50;   // weak labor pushes ease/cheap
-    stance = Math.max(-1,Math.min(1, tighten - ease));
+    const infDev=(i-50)/50, labDev=(l-50)/50;      // +hot/+weak, -cold/-overheat
+    const infHot=Math.max(0,infDev), infLow=Math.max(0,-infDev);
+    const labWeak=Math.max(0,labDev), labHot=Math.max(0,-labDev);
+    const T = infHot + 0.6*labHot;                  // tighten pressure (both halves)
+    const E = infLow + labWeak;                     // ease pressure (both halves)
+    stance = Math.max(-1,Math.min(1, T - E));
+    cross = (T>0.2 && E>0.2);
 
-    if(hotI && weakL){ mode='trap'; }
-    else if(stance>0.12){ mode='tighten'; }
-    else if(stance<-0.12){ mode='ease'; }
-    else { mode='hold'; }
+    if(infHot>0.24 && labWeak>0.24){ mode='trap'; driver='stag'; }
+    else if(stance>0.12){ mode='tighten';
+      driver = (infHot>0.05&&labHot>0.05)?'both_t':(labHot>infHot?'labor':'inflation'); }
+    else if(stance<-0.12){ mode='ease';
+      driver = (infLow>0.05&&labWeak>0.05)?'both_e':(labWeak>infLow?'jobs':'inflationlow'); }
+    else { mode='hold'; driver='hold'; }
 
     infVal.textContent=infWord(i); labVal.textContent=labWord(l);
     render(i,l);
@@ -265,10 +273,20 @@
 
     // why
     let w='';
-    if(mode==='tighten') w='<b>Inflation</b> is the binding half. Price stability forces the hand to <b>tighten</b> — make money dear until prices cool.';
-    else if(mode==='ease') w='<b>Jobs</b> are the binding half. Maximum employment forces the hand to <b>ease</b> — make money cheap until hiring picks up.';
-    else if(mode==='trap') w='Inflation is hot <b>and</b> jobs are weak. The two halves point opposite ways — fight one, feed the other. The hand is <b>boxed in</b>. This is the trap.';
-    else w='Both halves sit near target. Nothing is forcing the hand. It <b>holds</b>.';
+    if(mode==='tighten'){
+      if(driver==='labor') w='The <b>labor market is tight</b> — workers scarce, wages rising. That\u2019s inflation in the making, so the hand tightens <b>money</b> (dear) to cool it. Easing a hot market would only pour on fuel.';
+      else if(driver==='both_t') w='<b>Hot inflation</b> and an <b>overheating labor market</b> both point the same way. The hand is forced to <b>tighten</b>.';
+      else w='<b>Inflation is above target</b>. Price stability forces the hand to <b>tighten</b> — make money dear until prices cool.';
+    } else if(mode==='ease'){
+      if(driver==='jobs') w='<b>Jobs are weakening</b>. Maximum employment forces the hand to <b>ease</b> — make money cheap until hiring recovers.';
+      else if(driver==='both_e') w='<b>Soft inflation</b> and a <b>weakening labor market</b> both point the same way. The hand is forced to <b>ease</b>.';
+      else w='<b>Inflation is below target</b>. To push it back up toward 2%, the hand is forced to <b>ease</b> — cheap money to stoke demand and prices.';
+    } else if(mode==='trap'){
+      w='Inflation is hot <b>and</b> jobs are weak. The two halves point opposite ways — fight one, feed the other. The hand is <b>boxed in</b>. This is the trap.';
+    } else {
+      w = cross ? 'Cross-currents: one half pulls toward tightening, the other toward easing, and they roughly cancel. The hand <b>waits</b>.'
+                : 'Both halves sit near target. Nothing is forcing the hand. It <b>holds</b>.';
+    }
     why.innerHTML=w;
 
     // gauges: quantity opposite to stance, price with stance
@@ -321,14 +339,23 @@
       return 'Inflation is hot <b class="d">and</b> jobs are weak. The mandate\u2019s two halves pull against each other — '+
              'cool prices and you deepen the job losses; save jobs and you feed the fire. The hand is boxed in, and every choice costs something. '+
              '<b>This is the trap</b> — the regime where the Fed\u2019s decisions turn ugly and the market stops trusting either rail.';
-    if(mode==='tighten')
-      return 'Inflation is the binding half, so price stability forces the hand to <b class="d">tighten</b>. '+
-             'Money goes <b class="d">dear</b>. The door swings shut — lending contracts, loans get repaid, money dies faster than it\u2019s born, so the <b>quantity shrinks</b>. '+
+    if(mode==='tighten'){
+      var leadT = driver==='labor' ? 'The labor market is tight — workers scarce and wages rising — and that becomes inflation, so the hand answers with <b class="d">dear</b> money to cool it.'
+                : driver==='both_t' ? 'Hot inflation and an overheating labor market both push the same way, so the hand is forced to <b class="d">tighten</b>.'
+                : 'Inflation is above target, so price stability forces the hand to <b class="d">tighten</b>.';
+      return leadT+' Money goes <b class="d">dear</b>. The door swings shut — lending contracts, loans get repaid, money dies faster than it\u2019s born, so the <b>quantity shrinks</b>. '+
              'The <b class="d">owers</b> get squeezed; the <b>owners</b> get rewarded — their claims and cash finally pay.';
-    if(mode==='ease')
-      return 'Jobs are the binding half, so maximum employment forces the hand to <b class="c">ease</b>. '+
-             'Money goes <b class="c">cheap</b>. The door swings open — banks lend, new money is born, the <b>quantity swells</b>. '+
+    }
+    if(mode==='ease'){
+      var leadE = driver==='jobs' ? 'Jobs are weakening, so maximum employment forces the hand to <b class="c">ease</b>.'
+                : driver==='both_e' ? 'Soft inflation and a weakening labor market both push the same way, so the hand is forced to <b class="c">ease</b>.'
+                : 'Inflation is below target, so the hand eases to <b class="c">push prices back up</b> toward 2%.';
+      return leadE+' Money goes <b class="c">cheap</b>. The door swings open — banks lend, new money is born, the <b>quantity swells</b>. '+
              'The <b class="c">owers</b> get relief; the <b>owners</b> quietly erode as their cash and claims lose ground.';
+    }
+    if(cross)
+      return 'One half pulls toward tightening while the other pulls toward easing — the two roughly cancel, and the hand <b>waits</b>. '+
+             'Cross-currents like this are exactly when the next data point decides everything.';
     return 'Both halves sit near target, so nothing forces the hand — it <b>holds</b>. '+
            'The door is at rest, the quantity sits still, and money rents at a steady price. '+
            'Neither camp is squeezed. This is the calm the other three states disturb.';

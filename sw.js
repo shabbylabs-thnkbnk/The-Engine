@@ -1,7 +1,7 @@
 /* The Engine — service worker
    Network-first for the page (so edits show up), cache-first for static assets.
    Bump CACHE when you ship a new version. */
-const CACHE = 'engine-v1';
+const CACHE = 'engine-v3';
 const ASSETS = [
   './',
   './index.html',
